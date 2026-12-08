@@ -1,0 +1,12 @@
+{
+  "name": "fieldnotes",
+  "description": "Project notes that write themselves from your Claude Code conversations.",
+  "owner": { "name": "Mostafa Amine Briere" },
+  "plugins": [
+    {
+      "name": "fieldnotes",
+      "source": "./",
+      "description": "When a conversation ends, keeps the lasting rules it revealed, checked against the code, as notes future sessions load."
+    }
+  ]
+}
