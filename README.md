@@ -64,7 +64,7 @@ When an existing note turns out wrong, it suggests a correction.
 
 - **It's off until you turn it on**, per project and per person. The switch is a git setting in your clone and is never committed.
 - **It reads your conversations.** What you and Claude said is sent to Claude again, without tool output. Nothing goes anywhere else.
-- **It uses your Claude plan or API credit.** One run per finished or compacted conversation with at least 4 messages from you, capped at $2 a run.
+- **It uses your Claude plan or API credit.** One run each time a conversation ends or is compacted, if you typed at least one new message. Capped at $2 a run. Sessions started by a script (`claude -p`, the Agent SDK) are skipped.
 - **It can't run commands or use the network tools.** It may read the project, except `.env` files, and can't edit anything.
 - **Nothing is added without your yes.** Suggestions wait inside `.git/fieldnotes/` until you review them. Read them: it can be wrong.
 
@@ -72,7 +72,7 @@ When an existing note turns out wrong, it suggests a correction.
 
 ```
 git config --local fieldnotes.model opus      # default: sonnet
-git config --local fieldnotes.minTurns 8      # default: 4
+git config --local fieldnotes.minTurns 4      # default: 1. Higher means fewer runs
 ```
 
 The log is in `.git/fieldnotes/log`.

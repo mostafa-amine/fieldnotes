@@ -28,8 +28,8 @@ runs() { wc -l < "$tmp/runs" 2>/dev/null | tr -d ' ' || true; }
 user "one"; bot "answer"; user "two"
 fire; check "off by default" '[[ ! -e "$tmp/runs" && ! -e "$state" ]]'
 
-git -C "$project" config fieldnotes.enabled true
-fire; check "short conversation skipped" '[[ ! -e "$tmp/runs" ]] && grep -q "skipped: 2" "$state/log"'
+git -C "$project" config fieldnotes.enabled true; git -C "$project" config fieldnotes.minTurns 4
+fire; check "minTurns is respected" '[[ ! -e "$tmp/runs" ]] && grep -q "skipped: 2" "$state/log"'
 
 user "three <system-reminder>HIDDEN
 LINES</system-reminder>"; user "<command-name>/clear</command-name>"; user "four"
@@ -56,5 +56,17 @@ echo "- **add** in notes-bookings: a rule" > "$tmp/reply"
 fire; check "suggestions are saved for review" 'grep -q "a rule" "$state"/drafts/*.md'
 check "a new session says so" 'start | jq -e ".systemMessage | test(\"1 conversation\")" >/dev/null'
 check "the project itself is untouched" '[[ -z "$(git -C "$project" status --short)" ]]'
+
+git -C "$project" config --unset fieldnotes.minTurns
+n=$(runs)
+jq -nc '{type:"user",entrypoint:"sdk-cli",message:{content:"scripted job"}}' >> "$t"
+fire; check "a script's session is skipped" '[[ $(runs) == "$n" ]]'
+user "<command-name>/clear</command-name><command-args></command-args>"; user "[Request interrupted by user]"
+fire; check "a bare command is not a message" '[[ $(runs) == "$n" ]]'
+jq -nc '{type:"user",entrypoint:"cli",message:{content:"just one"}}' >> "$t"
+fire; check "one typed message is enough" '[[ $(runs) == $((n + 1)) ]] && grep -q "just one" "$tmp/stdin"'
+user "<command-message>fix</command-message><command-name>/fix</command-name><command-args>cancelled
+still counts</command-args>"
+fire; check "text typed after a command counts" '[[ $(runs) == $((n + 2)) ]] && grep -q "still counts" "$tmp/stdin" && ! grep -q "command-" "$tmp/stdin"'
 
 (( fails == 0 )) && echo "all passed" || { echo "$fails failed"; cat "$state/log"; exit 1; }

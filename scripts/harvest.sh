@@ -10,32 +10,35 @@ log() { echo "$(date '+%Y-%m-%d %H:%M') [${session:0:8}] $*"; }
 setting() { git -C "$root" config --local "fieldnotes.$1" 2>/dev/null || echo "$2"; }
 
 cd "$root" || exit 1
-min_turns=$(setting minTurns 4)
+min_turns=$(setting minTurns 1)
 model=$(setting model sonnet)
-[[ "$min_turns" =~ ^[0-9]+$ ]] || min_turns=4
+[[ "$min_turns" =~ ^[0-9]+$ ]] || min_turns=1
 
 offset_file="$state/offsets/$session"
 done_lines=$(cat "$offset_file" 2>/dev/null || echo 0)
 total_lines=$(wc -l < "$transcript" | tr -d ' ')
 (( total_lines > done_lines )) || exit 0
 
-# Only what was said: no tool output, no subagents, no text the app added.
+# Only what was said: no tool output, no subagents, no text the app added. Of a slash command,
+# only what was typed after it. `entrypoint` says how the session was started: "sdk-..." is a
+# script (`claude -p`, the Agent SDK). Without that mark, a message counts as typed by a person.
 said=$(sed -n "$((done_lines + 1)),${total_lines}p" "$transcript" | jq -c '
     select((.type == "user" or .type == "assistant") and (.isMeta | not) and (.isSidechain | not))
-    | {who: .type, text: (.message.content
+    | {who: .type, script: ((.entrypoint // "") | startswith("sdk")), text: (.message.content
         | if type == "string" then . else (map(select(.type == "text") | .text) | join("\n")) end
-        | gsub("<system-reminder>.*?</system-reminder>"; ""; "m"))}
+        | gsub("<system-reminder>.*?</system-reminder>"; ""; "m")
+        | if test("^\\s*<command-(name|message)>") then ((capture("<command-args>(?<a>.*?)</command-args>"; "m") | .a) // "") else . end)}
     | select(.text | test("\\S"))
-    | select(.text | test("^\\s*<(local-command|command-name|command-message|task-notification)") | not)')
+    | select(.text | test("^\\s*(<(local-command|task-notification)|\\[Request interrupted)") | not)')
 
-turns=$(jq -s 'map(select(.who == "user")) | length' <<<"$said")
+turns=$(jq -s 'map(select(.who == "user" and (.script | not))) | length' <<<"$said")
 if (( turns < min_turns )); then
-    log "skipped: $turns messages from you (needs $min_turns)"
+    log "skipped: $turns new messages typed by you (needs $min_turns)"
     exit 0
 fi
 
 excerpt=$(jq -rs --argjson max "$MAX_CHARS" 'map("### \(.who)\n\(.text)\n") | join("\n") | .[-$max:]' <<<"$said")
-log "reading $turns messages"
+log "reading, $turns new messages from you"
 
 # No shell, no network, no MCP, no editing: it reads the project and replies with suggestions.
 # The transcript goes in on stdin, so no copy of it is written to disk.
