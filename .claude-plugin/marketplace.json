@@ -6,7 +6,7 @@
     {
       "name": "fieldnotes",
       "source": "./",
-      "description": "When a conversation ends, keeps the lasting rules it revealed, checked against the code, as notes future sessions load."
+      "description": "When a conversation ends, keeps the lasting rules it revealed, checked against the code, and turns the ones you approve into project skills."
     }
   ]
 }

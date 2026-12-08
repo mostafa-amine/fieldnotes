@@ -4,15 +4,16 @@ Project notes that write themselves from your Claude Code conversations.
 
 You tell Claude "no, a cancelled booking still counts toward the limit". It fixes the code. Next week, in a new session, it makes the same mistake.
 
-With fieldnotes, when a conversation ends, a second Claude reads it in the background, keeps the few lasting rules it revealed, **checks each one against your code**, and writes them where future sessions can find them.
+With fieldnotes, when a conversation ends, a second Claude reads it in the background, keeps the few lasting rules it revealed, **checks each one against your code**, and suggests them to you. The ones you approve become project skills, so every later session can use them.
 
 ## Example
 
-In a clinic booking app called Bramble, that correction could become `fieldnotes/bookings.md`:
+In a clinic booking app called Bramble, that correction could become `.claude/skills/notes-bookings/SKILL.md`:
 
 ```markdown
 ---
-description: Bookings: booking limits, cancellations, rescheduling, the bookings table. Read before deciding which bookings count toward a patient's limit.
+name: notes-bookings
+description: "Use when working on bookings: booking limits, cancellations, rescheduling, the bookings table. Also use before deciding which bookings count toward a patient's limit."
 ---
 
 # Bookings
@@ -21,7 +22,7 @@ description: Bookings: booking limits, cancellations, rescheduling, the bookings
 - Cancelled bookings don't count toward the weekly limit → they do, until the week ends. (`app/bookings/limit.py`, checked 2026-12-08)
 ```
 
-Each new session is shown the list of notes, and opens this one when the work touches bookings.
+Claude Code loads the description in each new session, and opens the note when the work touches bookings. Commit it and your teammates get it too, without installing anything.
 
 ## Install
 
@@ -46,7 +47,7 @@ It needs `git`, `jq` and `perl`, on Linux, macOS or WSL.
 |---|---|
 | `/fieldnotes:setup` | Turn it on for this project (`/fieldnotes:setup off` turns it off) |
 | `/fieldnotes:save` | Save what this conversation settled, now |
-| `/fieldnotes:recent` | See what it learned and what waits for your review |
+| `/fieldnotes:review` | Approve or reject what it suggests. Approved rules become project skills |
 
 ## What it keeps
 
@@ -57,15 +58,15 @@ It needs `git`, `jq` and `perl`, on Linux, macOS or WSL.
 
 It drops guesses, work in progress, anything one file already makes obvious, and anything the code disagrees with. It's told never to keep secrets or personal details. Most conversations should leave nothing.
 
-When an existing note turns out wrong, it's corrected in place.
+When an existing note turns out wrong, it suggests a correction.
 
 ## Before you turn it on
 
 - **It's off until you turn it on**, per project and per person. The switch is a git setting in your clone and is never committed.
 - **It reads your conversations.** What you and Claude said is sent to Claude again, without tool output. Nothing goes anywhere else.
 - **It uses your Claude plan or API credit.** One run per finished or compacted conversation with at least 4 messages from you, capped at $2 a run.
-- **It can't run commands or use the network tools.** It may read the project, except `.env` files, and edit only `fieldnotes/`.
-- **It never commits.** Notes show up as ordinary changes. Read them before you commit: it can be wrong.
+- **It can't run commands or use the network tools.** It may read the project, except `.env` files, and can't edit anything.
+- **Nothing is added without your yes.** Suggestions wait inside `.git/fieldnotes/` until you review them. Read them: it can be wrong.
 
 ## Settings
 
@@ -78,9 +79,9 @@ The log is in `.git/fieldnotes/log`.
 
 ## How it works
 
-`SessionEnd` and `PreCompact` hooks start a background `claude -p` run with the new part of the conversation. Its instructions are one readable file: [`scripts/keeper.md`](scripts/keeper.md). A `SessionStart` hook shows each new session the notes' one-line descriptions.
+`SessionEnd` and `PreCompact` hooks start a background `claude -p` run with the new part of the conversation. Its instructions are one readable file: [`scripts/keeper.md`](scripts/keeper.md). A `SessionStart` hook tells you when suggestions are waiting.
 
-Notes are plain Markdown in your project, not Claude skills, on purpose: a skill can run commands, and a file written in the background shouldn't be able to.
+Notes are ordinary [project skills](https://code.claude.com/docs/en/skills), so they keep working if you uninstall the plugin. The background run never writes them itself: Claude Code protects `.claude/` from unattended edits, and a skill can run commands, so a person should see it first.
 
 Very long conversations are cut to their last 200,000 characters. A run that fails is tried again only if that conversation is resumed.
 

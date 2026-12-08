@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/list-notes.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/pending.sh"
           }
         ]
       }

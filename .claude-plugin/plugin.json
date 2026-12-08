@@ -1,7 +1,7 @@
 {
   "name": "fieldnotes",
-  "version": "0.1.0",
-  "description": "When a conversation ends, keeps the lasting rules it revealed, checked against the code, as notes future sessions load.",
+  "version": "0.2.0",
+  "description": "When a conversation ends, keeps the lasting rules it revealed, checked against the code, and turns the ones you approve into project skills.",
   "author": { "name": "Mostafa Amine Briere", "url": "https://github.com/mostafa-amine" },
   "homepage": "https://github.com/mostafa-amine/fieldnotes",
   "repository": "https://github.com/mostafa-amine/fieldnotes",

@@ -9,7 +9,7 @@ check() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fai
 mkdir -p "$tmp/bin" "$tmp/my project"
 cat > "$tmp/bin/claude" <<'F'
 #!/usr/bin/env bash
-printf '%s\n' "$@" > "$FAKE_OUT/args"; cat > "$FAKE_OUT/stdin"; echo run >> "$FAKE_OUT/runs"
+printf '%s\n' "$@" > "$FAKE_OUT/args"; cat > "$FAKE_OUT/stdin"; echo run >> "$FAKE_OUT/runs"; cat "$FAKE_OUT/reply" 2>/dev/null || echo NOTHING
 exit "$(cat "$FAKE_OUT/exit" 2>/dev/null || echo 0)"
 F
 chmod +x "$tmp/bin/claude"
@@ -39,7 +39,7 @@ fire; check "failed run is not marked as read" '[[ $(runs) == 1 && ! -e "$state/
 echo 0 > "$tmp/exit"
 fire; check "a failed part is read again" '[[ $(runs) == 2 && -s "$state/offsets/s1" ]]'
 check "only what was said is sent" 'grep -q four "$tmp/stdin" && grep -q answer "$tmp/stdin" && ! grep -qE "HIDDEN|LINES|METATEXT|TOOLDUMP|command-name" "$tmp/stdin"'
-check "no shell tool is given" 'grep -qx "Read,Grep,Glob,Edit,Write" "$tmp/args"'
+check "it can only read" 'grep -qx "Read,Grep,Glob" "$tmp/args" && ! grep -qE "Edit|Write|Bash" "$tmp/args"'
 check "the hook prints nothing" '[[ ! -s "$tmp/hook-out" ]]'
 fire; check "nothing new, no run" '[[ $(runs) == 2 ]]'
 for i in 5 6 7 8; do user "later $i"; done
@@ -49,10 +49,12 @@ git -C "$project" config fieldnotes.enabled false
 for i in 1 2 3 4; do user "x $i"; done
 fire; check "off means off" '[[ $(runs) == 3 ]]'
 
-start() { jq -nc --arg c "$project" '{cwd:$c,hook_event_name:"SessionStart"}' | "$repo/scripts/list-notes.sh"; }
-check "no notes, nothing shown" '[[ -z "$(start)" ]]'
-mkdir "$project/fieldnotes"; printf -- '---\ndescription: Bookings: limits\n---\n\nBODYTEXT\n' > "$project/fieldnotes/bookings.md"
-check "a new session sees descriptions only" 'start | grep -q "fieldnotes/bookings.md: Bookings: limits" && ! start | grep -q BODYTEXT'
-check "it may edit only fieldnotes/" 'grep -qx "Edit(/fieldnotes/\*\*)" "$tmp/args"'
+start() { jq -nc --arg c "$project" '{cwd:$c,hook_event_name:"SessionStart"}' | "$repo/scripts/pending.sh"; }
+check "nothing to keep leaves no draft" '[[ ! -e "$state/drafts" && -z "$(start)" ]]'
+git -C "$project" config fieldnotes.enabled true
+echo "- **add** in notes-bookings: a rule" > "$tmp/reply"
+fire; check "suggestions are saved for review" 'grep -q "a rule" "$state"/drafts/*.md'
+check "a new session says so" 'start | jq -e ".systemMessage | test(\"1 conversation\")" >/dev/null'
+check "the project itself is untouched" '[[ -z "$(git -C "$project" status --short)" ]]'
 
 (( fails == 0 )) && echo "all passed" || { echo "$fails failed"; cat "$state/log"; exit 1; }

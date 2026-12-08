@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reads the part of a conversation not read before and asks Claude to update the project's notes.
+# Reads the part of a conversation not read before and saves Claude's suggestions for review.
 # Usage: harvest.sh <session id> <transcript> <project root> <state dir>
 set -uo pipefail
 session=$1 transcript=$2 root=$3 state=$4
@@ -37,23 +37,41 @@ fi
 excerpt=$(jq -rs --argjson max "$MAX_CHARS" 'map("### \(.who)\n\(.text)\n") | join("\n") | .[-$max:]' <<<"$said")
 log "reading $turns messages"
 
-# No shell, no network, no MCP. It can read the project and edit only its own notes.
+# No shell, no network, no MCP, no editing: it reads the project and replies with suggestions.
 # The transcript goes in on stdin, so no copy of it is written to disk.
-if FIELDNOTES_RUNNING=1 claude -p "$(cat "$here/keeper.md")
+if ! reply=$(FIELDNOTES_RUNNING=1 claude -p "$(cat "$here/keeper.md")
 
-You are running in the background on a finished conversation, given on stdin. Nobody can answer questions. Today is $(date +%F)." \
+## Reply
+
+You are running in the background on a finished conversation, given on stdin. Nobody can answer questions, and you can't edit files. Today is $(date +%F).
+
+If nothing is worth keeping, reply with exactly \`NOTHING\`. Otherwise reply only with one block per fact:
+
+- **<add | correct | remove>** in \`notes-<topic>\`: <the rule in one sentence>
+  - Evidence: <file, or decided by the user with the date>
+  - Replaces: <the old line, for correct and remove only>" \
     --model "$model" \
     --max-budget-usd 2 \
     --no-session-persistence \
     --strict-mcp-config \
     --setting-sources user \
     --permission-mode dontAsk \
-    --tools "Read,Grep,Glob,Edit,Write" \
-    --allowedTools "Edit(/fieldnotes/**)" \
+    --tools "Read,Grep,Glob" \
     --disallowedTools "Read(**/.env*)" \
-    <<<"$excerpt"
+    <<<"$excerpt")
 then
-    echo "$total_lines" > "$offset_file"
-else
-    log "failed: this part is read again if the conversation is resumed"
+    log "failed: this part is read again if the conversation is resumed. $reply"
+    exit 1
 fi
+
+if [[ ! "$reply" =~ [^[:space:]] ]]; then
+    log "failed: empty reply"
+    exit 1
+elif [[ "$reply" =~ ^[[:space:]]*\`*NOTHING ]]; then
+    log "nothing to keep"
+else
+    mkdir -p "$state/drafts"
+    printf '%s\n' "$reply" > "$state/drafts/$(date +%Y%m%d-%H%M%S)-${session:0:8}.md"
+    log "suggestions saved for review"
+fi
+echo "$total_lines" > "$offset_file"

@@ -19,7 +19,7 @@ state="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/field
 mkdir -p "$state/offsets" || exit 0
 
 # Leave the session's process group so closing the terminal doesn't kill the run, and hold a
-# lock so two conversations ending together don't edit the same note. perl rather than
+# lock so conversations that end together are read one at a time. perl rather than
 # setsid/flock because macOS has neither.
 perl -MPOSIX=setsid -MFcntl=:flock -e '
     my ($lock, $log, @cmd) = @ARGV;
