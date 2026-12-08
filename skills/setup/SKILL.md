@@ -13,9 +13,9 @@ The switch is a git setting in this clone. It's never committed, so each person 
 
 **on, or no argument:**
 1. Check this is a git project (`git rev-parse --show-toplevel`) and that `jq` and `perl` are installed. If something is missing, say what and stop.
-2. Check notes can be committed: `git check-ignore -q .claude/skills/notes-example/SKILL.md`. If that succeeds, notes are ignored by git. Tell the user they will still work on this machine but can't be reviewed or shared through git, and name the ignore rule (`git check-ignore -v ...`). Don't change the ignore file unless asked.
+2. Check notes can be committed: `git check-ignore -q fieldnotes/example.md`. If that succeeds, notes are ignored by git. Tell the user they will still work on this machine but can't be reviewed or shared through git, and name the ignore rule (`git check-ignore -v ...`). Don't change the ignore file unless asked.
 3. Tell the user, before switching it on:
-   - when a conversation here ends or is compacted, a background Claude reads what was said and may edit files under `.claude/skills/notes-*/`;
+   - when a conversation here ends or is compacted, a background Claude reads what was said and may edit files in `fieldnotes/`;
    - each run uses their Claude plan or API credit, with a spending cap of $2 per run;
    - nothing is committed: they review notes like any other change.
 4. If they typed `on`, that is their yes. Otherwise ask. On yes, run `git config --local fieldnotes.enabled true`.

@@ -8,12 +8,11 @@ With fieldnotes, when a conversation ends, a second Claude reads it in the backg
 
 ## Example
 
-In a clinic booking app called Bramble, that correction could become:
+In a clinic booking app called Bramble, that correction could become `fieldnotes/bookings.md`:
 
 ```markdown
 ---
-name: notes-bookings
-description: Use when working on bookings: booking limits, cancellations, rescheduling, the bookings table. Also use before deciding which bookings count toward a patient's limit.
+description: Bookings: booking limits, cancellations, rescheduling, the bookings table. Read before deciding which bookings count toward a patient's limit.
 ---
 
 # Bookings
@@ -22,7 +21,7 @@ description: Use when working on bookings: booking limits, cancellations, resche
 - Cancelled bookings don't count toward the weekly limit → they do, until the week ends. (`app/bookings/limit.py`, checked 2026-12-08)
 ```
 
-The next session that touches bookings can load it.
+Each new session is shown the list of notes, and opens this one when the work touches bookings.
 
 ## Install
 
@@ -65,7 +64,7 @@ When an existing note turns out wrong, it's corrected in place.
 - **It's off until you turn it on**, per project and per person. The switch is a git setting in your clone and is never committed.
 - **It reads your conversations.** What you and Claude said is sent to Claude again, without tool output. Nothing goes anywhere else.
 - **It uses your Claude plan or API credit.** One run per finished or compacted conversation with at least 4 messages from you, capped at $2 a run.
-- **It can't run commands or use the network tools.** It may read the project, except `.env` files, and edit only `.claude/skills/notes-*/`.
+- **It can't run commands or use the network tools.** It may read the project, except `.env` files, and edit only `fieldnotes/`.
 - **It never commits.** Notes show up as ordinary changes. Read them before you commit: it can be wrong.
 
 ## Settings
@@ -79,7 +78,9 @@ The log is in `.git/fieldnotes/log`.
 
 ## How it works
 
-`SessionEnd` and `PreCompact` hooks start a background `claude -p` run with the new part of the conversation. Its instructions are one readable file: [`scripts/keeper.md`](scripts/keeper.md). Notes are ordinary [skills](https://code.claude.com/docs/en/skills), so they keep working if you uninstall the plugin.
+`SessionEnd` and `PreCompact` hooks start a background `claude -p` run with the new part of the conversation. Its instructions are one readable file: [`scripts/keeper.md`](scripts/keeper.md). A `SessionStart` hook shows each new session the notes' one-line descriptions.
+
+Notes are plain Markdown in your project, not Claude skills, on purpose: a skill can run commands, and a file written in the background shouldn't be able to.
 
 Very long conversations are cut to their last 200,000 characters. A run that fails is tried again only if that conversation is resumed.
 

@@ -49,4 +49,10 @@ git -C "$project" config fieldnotes.enabled false
 for i in 1 2 3 4; do user "x $i"; done
 fire; check "off means off" '[[ $(runs) == 3 ]]'
 
+start() { jq -nc --arg c "$project" '{cwd:$c,hook_event_name:"SessionStart"}' | "$repo/scripts/list-notes.sh"; }
+check "no notes, nothing shown" '[[ -z "$(start)" ]]'
+mkdir "$project/fieldnotes"; printf -- '---\ndescription: Bookings: limits\n---\n\nBODYTEXT\n' > "$project/fieldnotes/bookings.md"
+check "a new session sees descriptions only" 'start | grep -q "fieldnotes/bookings.md: Bookings: limits" && ! start | grep -q BODYTEXT'
+check "it may edit only fieldnotes/" 'grep -qx "Edit(/fieldnotes/\*\*)" "$tmp/args"'
+
 (( fails == 0 )) && echo "all passed" || { echo "$fails failed"; cat "$state/log"; exit 1; }

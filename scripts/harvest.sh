@@ -49,7 +49,7 @@ You are running in the background on a finished conversation, given on stdin. No
     --setting-sources user \
     --permission-mode dontAsk \
     --tools "Read,Grep,Glob,Edit,Write" \
-    --allowedTools "Edit(/.claude/skills/notes-*/**)" \
+    --allowedTools "Edit(/fieldnotes/**)" \
     --disallowedTools "Read(**/.env*)" \
     <<<"$excerpt"
 then
